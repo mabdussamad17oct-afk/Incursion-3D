@@ -9,9 +9,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Doomsday: Incursion 3D</title>
-    <link rel="manifest" href="./manifest.json">
+  <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./launchericon-192x192.png">
-
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
@@ -401,8 +400,13 @@
       .heroes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .dock { max-height: 49vh; overflow-y: auto; padding: 8px 10px calc(12px + var(--safe-bot)); }
       .brand-sub { display: none; }
-      .telemetry { gap: 10px; padding: 6px 10px; }
-      .metric-val { font-size: 11px; }
+      .hud-top { gap: 6px; left: 8px; right: 8px; }
+      .app-pill { padding: 5px 8px 5px 5px; gap: 6px; min-width: 0; }
+      .brand-title { font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; }
+      .telemetry { gap: 7px; padding: 5px 8px; flex-shrink: 0; }
+      .metric-label { font-size: 6.5px; }
+      .metric-val { font-size: 10px; }
+      .status-pill { display: none; }
       .force-bar { display: none; }
       .drag-hint { bottom: 20px; }
     }
@@ -728,6 +732,7 @@
         <div class="play-topbar">
           <div class="play-badge" id="playHeroBadge">Playing: Hero</div>
           <div class="play-top-actions">
+            <button class="play-btn" id="playRotateBtn" type="button">Rotate</button>
             <button class="play-btn active" id="viewModeBtn" type="button">3rd Person</button>
             <button class="play-btn exit" id="exitPlayBtn" type="button">Exit Hero</button>
           </div>
@@ -761,6 +766,7 @@
           <button class="btn slowmo-btn" id="slowMoBtn" type="button">Slow-Mo</button>
           <button class="btn" id="toggleAbilitiesBtn" type="button">Abilities</button>
           <button class="btn" id="soundBtn" type="button">Audio: Off</button>
+          <button class="btn cam-btn" id="rotateBtn" type="button">Landscape</button>
         </div>
 
         <div class="btn-group">
@@ -906,6 +912,37 @@
       const resetBtn = document.getElementById('resetBtn');
       const toggleAbilitiesBtn = document.getElementById('toggleAbilitiesBtn');
       const soundBtn = document.getElementById('soundBtn');
+      const rotateBtn = document.getElementById('rotateBtn');
+      let isLandscapeLocked = false;
+      async function toggleLandscapeLock() {
+        const el = document.documentElement;
+        try {
+          if (!isLandscapeLocked) {
+            if (el.requestFullscreen) await el.requestFullscreen();
+            else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+            if (screen.orientation && screen.orientation.lock) {
+              await screen.orientation.lock('landscape');
+            }
+            isLandscapeLocked = true;
+          } else {
+            if (screen.orientation && screen.orientation.unlock) {
+              screen.orientation.unlock();
+            }
+            if (document.fullscreenElement && document.exitFullscreen) {
+              await document.exitFullscreen();
+            }
+            isLandscapeLocked = false;
+          }
+        } catch (err) {
+          pushCallout('Enable Auto-rotate or open in Chrome to lock landscape', 'flash');
+        }
+        if (rotateBtn) {
+          rotateBtn.classList.toggle('active', isLandscapeLocked);
+          rotateBtn.textContent = isLandscapeLocked ? 'Portrait' : 'Landscape';
+        }
+        setTimeout(resize, 160);
+      }
+      if (rotateBtn) rotateBtn.addEventListener('click', toggleLandscapeLock);
       const allPowerSlider = document.getElementById('allPowerSlider');
       const allPowerVal = document.getElementById('allPowerVal');
       const timeSpeedSlider = document.getElementById('timeSpeedSlider');
@@ -2619,6 +2656,13 @@
       }
       window.addEventListener('resize', resize);
       window.addEventListener('orientationchange', () => setTimeout(resize, 140));
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && isLandscapeLocked) {
+          isLandscapeLocked = false;
+          if (rotateBtn) { rotateBtn.classList.remove('active'); rotateBtn.textContent = 'Landscape'; }
+        }
+        setTimeout(resize, 120);
+      });
       resize();
 
       function computeForces() {
@@ -3259,6 +3303,8 @@
         setTimeout(resize, 40);
       }
       if (exitPlayBtn) exitPlayBtn.addEventListener('click', exitHeroMode);
+      const playRotateBtn = document.getElementById('playRotateBtn');
+      if (playRotateBtn) playRotateBtn.addEventListener('click', toggleLandscapeLock);
       if (viewModeBtn) {
         viewModeBtn.addEventListener('click', () => {
           playState.firstPerson = !playState.firstPerson;

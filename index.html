@@ -567,15 +567,30 @@
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       pointer-events: none;
     }
+    /* Subtle AAA Tactical Visor Corner Brackets */
+    .play-hud::before, .play-hud::after {
+      content: ''; position: absolute; width: 28px; height: 28px; pointer-events: none;
+      border: 2px solid rgba(56, 189, 248, 0.45);
+    }
+    .play-hud::before { top: calc(8px + var(--safe-top)); left: calc(8px + var(--safe-left)); border-right: none; border-bottom: none; }
+    .play-hud::after { bottom: calc(8px + var(--safe-bot)); right: calc(8px + var(--safe-right)); border-left: none; border-top: none; }
+
     .play-badge {
       pointer-events: auto;
-      display: flex; align-items: center; gap: 8px;
-      padding: 6px 12px; border-radius: 999px;
-      background: rgba(6, 10, 22, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      display: flex; flex-direction: column; gap: 3px;
+      padding: 6px 16px 6px 12px;
+      background: linear-gradient(120deg, rgba(14, 165, 233, 0.26), rgba(4, 8, 22, 0.88));
+      border-left: 3px solid #38bdf8;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      font-size: 11px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;
       color: #f8fafc;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+    .play-badge::after {
+      content: ''; display: block; width: 110px; height: 4px; border-radius: 2px;
+      background: linear-gradient(90deg, #38bdf8, #a855f7 60%, #fde047);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
     }
     .play-top-actions { display: flex; gap: 6px; pointer-events: auto; }
     .play-btn {
@@ -616,10 +631,14 @@
     /* Virtual Joystick (left thumb) */
     .joy-base {
       pointer-events: auto;
-      position: absolute; left: calc(18px + var(--safe-left)); bottom: calc(20px + var(--safe-bot));
+      position: absolute; left: calc(18px + var(--safe-left)); bottom: calc(18px + var(--safe-bot));
       width: 112px; height: 112px; border-radius: 50%;
-      background: rgba(10, 16, 32, 0.55);
-      border: 2px solid rgba(255, 255, 255, 0.22);
+      background:
+        radial-gradient(circle, rgba(56,189,248,0.16) 0%, rgba(8,12,28,0.55) 68%),
+        linear-gradient(0deg, transparent 49%, rgba(56,189,248,0.22) 50%, transparent 51%),
+        linear-gradient(90deg, transparent 49%, rgba(56,189,248,0.22) 50%, transparent 51%);
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.25), inset 0 0 18px rgba(14, 165, 233, 0.2);
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
       touch-action: none;
     }
@@ -640,12 +659,15 @@
       display: flex; flex-direction: column; gap: 10px;
     }
     .fly-btn {
-      width: 56px; height: 52px; border-radius: 16px;
-      border: 1.5px solid rgba(255, 255, 255, 0.28);
-      background: rgba(10, 16, 34, 0.72);
+      width: 58px; height: 52px;
+      border: none;
+      border-left: 3px solid #38bdf8;
+      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+      background: linear-gradient(145deg, rgba(14, 165, 233, 0.28), rgba(6, 10, 26, 0.88));
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-      color: #f8fafc; font-size: 11px; font-weight: 800; letter-spacing: 0.05em;
+      color: #e0f2fe; font-size: 11px; font-weight: 900; letter-spacing: 0.06em;
       cursor: pointer; touch-action: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
       display: flex; align-items: center; justify-content: center; flex-direction: column;
     }
     .fly-btn.pressed {
@@ -662,13 +684,16 @@
     }
     .action-btn {
       appearance: none;
-      border: 1.5px solid var(--act-color, rgba(255,255,255,0.4));
-      background: rgba(8, 12, 26, 0.86);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      color: #fff; font-size: 10px; font-weight: 800; letter-spacing: 0.05em;
-      text-transform: uppercase; padding: 9px 10px; border-radius: 12px;
+      border: none;
+      border-bottom: 3px solid var(--act-color, #38bdf8);
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(4, 7, 18, 0.96));
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      color: #fff; font-size: 10.5px; font-weight: 900; letter-spacing: 0.08em;
+      text-transform: uppercase; padding: 11px 16px;
       white-space: nowrap; cursor: pointer; text-align: center;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      text-shadow: 0 0 10px var(--act-color, rgba(56,189,248,0.5));
+      transition: transform 0.1s ease, filter 0.12s ease;
     }
     .action-btn:active, .action-btn.active {
       background: var(--act-color, #38bdf8); color: #050814;
@@ -1871,29 +1896,43 @@
         // Detailed Torso with painted emblem texture
         const chestTex = createCostumeEmblemTex(id);
         const torsoMat = new THREE.MeshStandardMaterial({ map: chestTex, metalness: id === 'namor' ? 0.22 : 0.38, roughness: id === 'namor' ? 0.5 : 0.36 });
-        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.25, 1.18, 18), torsoMat);
-        torso.scale.set(1.06, 1.0, 0.72);
-        torso.position.y = 0.06;
-        // Rotate torso so seam is in back and emblem faces +Z
+        // Sculpted Rounded Superhero Torso (NO flat bucket top!)
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 20), torsoMat);
+        torso.scale.set(1.06, 0.88, 0.78);
+        torso.position.y = 0.24;
         torso.rotation.y = -Math.PI * 0.5;
         g.add(torso);
-        const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.22, 0.26, 14), bootMat);
-        pelvis.scale.set(1.05, 1.0, 0.78);
-        pelvis.position.y = -0.58;
+        // Sculpted trapezius / upper back slope seamlessly into the neck
+        const traps = new THREE.Mesh(new THREE.SphereGeometry(0.28, 18, 14), torsoMat);
+        traps.scale.set(1.32, 0.56, 0.86);
+        traps.position.set(0, 0.50, -0.02);
+        traps.rotation.y = -Math.PI * 0.5;
+        g.add(traps);
+        // Tapered muscular midsection (abs/core)
+        const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.58, 18), torsoMat);
+        waist.scale.set(1.02, 1.0, 0.82);
+        waist.position.y = -0.22;
+        waist.rotation.y = -Math.PI * 0.5;
+        g.add(waist);
+        // Rounded athletic hips / pelvis
+        const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.255, 18, 14), bootMat);
+        pelvis.scale.set(1.06, 0.78, 0.86);
+        pelvis.position.y = -0.54;
         g.add(pelvis);
 
         // Waist belt ring
-        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.055, 8, 20), id === 'shangchi' ? new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 }) : accentMat);
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.032, 8, 22), id === 'shangchi' ? new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.55 }) : accentMat);
         belt.rotation.x = Math.PI * 0.5;
-        belt.position.set(0, -0.42, 0);
+        belt.scale.set(1.06, 0.82, 1.0);
+        belt.position.set(0, -0.50, 0);
         g.add(belt);
 
         // Sleek Fitted Shoulder Pauldrons (tightly joined to chest & upper arms!)
         const shoulderMat = id === 'namor' ? skinMat : (id === 'magneto' ? bootMat : (id === 'sentry' ? bootMat : accentMat));
         const pL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), shoulderMat);
-        pL.scale.set(1.1, 0.95, 0.95); pL.position.set(-0.43, 0.48, 0); g.add(pL);
+        pL.scale.set(0.95, 0.78, 0.88); pL.position.set(-0.39, 0.45, 0); g.add(pL);
         const pR = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), shoulderMat);
-        pR.scale.set(1.1, 0.95, 0.95); pR.position.set(0.43, 0.48, 0); g.add(pR);
+        pR.scale.set(0.95, 0.78, 0.88); pR.position.set(0.39, 0.45, 0); g.add(pR);
 
         // Neck
         const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.24, 12), skinMat);
@@ -1904,7 +1943,7 @@
         const faceTexVoid = id === 'sentry' ? createFaceTexture(id, true) : null;
         const headMat = new THREE.MeshStandardMaterial({ map: faceTexNormal, metalness: 0.08, roughness: 0.52 });
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 20), headMat);
-        head.scale.set(0.88, 1.08, 0.94);
+        head.scale.set(0.79, 1.10, 0.88);
         head.position.set(0, 0.98, 0.01);
         // Align SphereGeometry front (u=0.5) to face camera (+Z)
         head.rotation.y = -Math.PI * 0.5;
@@ -1916,9 +1955,9 @@
         // Ears (pointed for Namor!)
         const earGeo = id === 'namor' ? new THREE.ConeGeometry(0.06, 0.18, 6) : new THREE.SphereGeometry(0.06, 8, 8);
         const eL = new THREE.Mesh(earGeo, skinMat);
-        eL.position.set(-0.22, 0.98, 0.01); if (id === 'namor') eL.rotation.z = 1.25; g.add(eL);
+        eL.position.set(-0.19, 0.98, 0.01); if (id === 'namor') eL.rotation.z = 1.25; g.add(eL);
         const eR = new THREE.Mesh(earGeo, skinMat);
-        eR.position.set(0.22, 0.98, 0.01); if (id === 'namor') eR.rotation.z = -1.25; g.add(eR);
+        eR.position.set(0.19, 0.98, 0.01); if (id === 'namor') eR.rotation.z = -1.25; g.add(eR);
 
         // Fully Connected Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Hand)
         const upperArmMat = id === 'namor' ? skinMat : (id === 'sentry' ? armorMat : (id === 'magneto' ? armorMat : bootMat));
@@ -1928,7 +1967,7 @@
         const handGeo = new THREE.SphereGeometry(0.082, 10, 10);
 
         const armGrpL = new THREE.Group();
-        armGrpL.position.set(-0.46, 0.46, 0);
+        armGrpL.position.set(-0.41, 0.44, 0);
         armGrpL.rotation.set(-0.18, 0, -0.16);
         const aL = new THREE.Mesh(armGeo, upperArmMat); aL.position.set(0, -0.26, 0); armGrpL.add(aL);
         const elL = new THREE.Mesh(elbowGeo, upperArmMat); elL.position.set(0, -0.53, 0); armGrpL.add(elL);
@@ -1937,7 +1976,7 @@
         g.add(armGrpL);
 
         const armGrpR = new THREE.Group();
-        armGrpR.position.set(0.46, 0.46, 0);
+        armGrpR.position.set(0.41, 0.44, 0);
         armGrpR.rotation.set(-0.18, 0, 0.16);
         const aR = new THREE.Mesh(armGeo, upperArmMat); aR.position.set(0, -0.26, 0); armGrpR.add(aR);
         const elR = new THREE.Mesh(elbowGeo, upperArmMat); elR.position.set(0, -0.53, 0); armGrpR.add(elR);
@@ -1948,8 +1987,8 @@
         // Legs & Boots
         const thighMat = id === 'namor' ? skinMat : (id === 'sentry' ? armorMat : darkMat);
         const legGeo = new THREE.CylinderGeometry(0.135, 0.11, 0.56, 12);
-        const lL = new THREE.Mesh(legGeo, thighMat); lL.position.set(-0.18, -0.72, 0); lL.rotation.z = -0.06; g.add(lL);
-        const lR = new THREE.Mesh(legGeo, thighMat); lR.position.set(0.18, -0.72, 0); lR.rotation.z = 0.06; g.add(lR);
+        const lL = new THREE.Mesh(legGeo, thighMat); lL.position.set(-0.16, -0.74, 0); lL.rotation.z = -0.06; g.add(lL);
+        const lR = new THREE.Mesh(legGeo, thighMat); lR.position.set(0.16, -0.74, 0); lR.rotation.z = 0.06; g.add(lR);
         const bootGeo = new THREE.CylinderGeometry(0.115, 0.095, 0.42, 12);
         const bL = new THREE.Mesh(bootGeo, bootMat); bL.position.set(-0.20, -1.12, 0.02); g.add(bL);
         const bR = new THREE.Mesh(bootGeo, bootMat); bR.position.set(0.20, -1.12, 0.02); g.add(bR);
@@ -1979,10 +2018,10 @@
           // Layered dark sculpted hair
           const hairMat = new THREE.MeshStandardMaterial({ color: 0x141418, metalness: 0.2, roughness: 0.55 });
           const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.252, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
-          hairCap.scale.set(0.92, 1.02, 0.96);
+          hairCap.scale.set(0.81, 1.02, 0.91);
           hairCap.position.set(0, 1.01, -0.01); hairCap.rotation.x = -0.28; g.add(hairCap);
           // High Mandarin collar
-          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.045, 8, 18), accentMat);
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.028, 8, 18), accentMat);
           collar.rotation.x = Math.PI * 0.5; collar.position.set(0, 0.65, 0.01); g.add(collar);
           // Ten Glowing Rings orbiting cleanly around torso/arms
           extras.rings = [];
@@ -3462,8 +3501,8 @@
         } else {
           rig.grp.visible = true;
           const backPos = rig.grp.position.clone()
-            .addScaledVector(fwd, -6.2)
-            .add(new THREE.Vector3(0, 1.15, 0));
+            .addScaledVector(fwd, -6.8)
+            .add(new THREE.Vector3(0, 0.95, 0));
           camera.position.copy(backPos);
           camera.lookAt(rig.grp.position.clone().add(new THREE.Vector3(0, 0.92, 0)));
         }
@@ -3510,6 +3549,8 @@
         if (playState.flyUp) rig.grp.position.y += moveSpd;
         if (playState.flyDown) rig.grp.position.y -= moveSpd;
         rig.grp.rotation.y = playState.yaw + Math.PI;
+        rig.grp.rotation.x = playState.joyY * 0.28;
+        rig.grp.rotation.z = -playState.joyX * 0.16;
 
         heroShieldMesh.visible = playState.shieldOn;
         if (playState.shieldOn) {

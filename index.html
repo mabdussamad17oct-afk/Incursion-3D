@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -720,6 +720,24 @@
     }
     .app.play-mode .hud-top { display: none; }
     .app.play-mode .callout-ticker { top: calc(52px + var(--safe-top)); }
+    #colorGradeFx {
+      position: absolute; inset: 0; pointer-events: none; z-index: 6;
+      opacity: 0; transition: opacity 0.45s ease;
+      background: radial-gradient(circle at 50% 48%, transparent 56%, rgba(0,0,0,0.42) 100%);
+      mix-blend-mode: soft-light;
+    }
+    #motionBlurFx {
+      position: absolute; inset: 0; pointer-events: none; z-index: 7;
+      opacity: 0; transition: opacity 0.08s linear;
+      background: repeating-conic-gradient(
+        from 0deg at 50% 50%,
+        rgba(255,255,255,0.0) 0deg 6deg,
+        rgba(200,235,255,0.13) 6.6deg 7.1deg,
+        rgba(255,255,255,0.0) 7.7deg 14deg
+      );
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 46%, black 92%);
+      mask-image: radial-gradient(circle at 50% 50%, transparent 46%, black 92%);
+    }
   </style>
 </head>
 <body>
@@ -766,12 +784,15 @@
         <p id="bannerSub">Crustal fracture initiated. Molten ejecta expanding into 3D orbit.</p>
       </div>
 
+      <div id="colorGradeFx"></div>
+      <div id="motionBlurFx"></div>
       <div class="play-hud" id="playHud">
         <div class="play-topbar">
           <div class="play-badge" id="playHeroBadge">Playing: Hero</div>
           <div class="play-top-actions">
             <button class="play-btn rotate-btn" id="playRotateBtn" type="button">Rotate</button>
             <button class="play-btn active" id="viewModeBtn" type="button">3rd Person</button>
+            <button class="play-btn" id="exitEarthBtn" type="button" style="display:none;background:linear-gradient(135deg,#0ea5e9,#2563eb);border-color:#93c5fd;color:#fff;">Exit Earth</button>
             <button class="play-btn exit" id="exitPlayBtn" type="button">Exit Hero</button>
           </div>
         </div>
@@ -1485,14 +1506,15 @@
 
         const albedoC = document.createElement('canvas'); albedoC.width = W; albedoC.height = H;
         const bumpC = document.createElement('canvas'); bumpC.width = W; bumpC.height = H;
+        const dispC = document.createElement('canvas'); dispC.width = W; dispC.height = H;
         const roughC = document.createElement('canvas'); roughC.width = W; roughC.height = H;
         const emisC = document.createElement('canvas'); emisC.width = W; emisC.height = H;
         const cloudC = document.createElement('canvas'); cloudC.width = W; cloudC.height = H;
 
-        const aCtx = albedoC.getContext('2d'), bCtx = bumpC.getContext('2d');
+        const aCtx = albedoC.getContext('2d'), bCtx = bumpC.getContext('2d'), dCtx = dispC.getContext('2d');
         const rCtx = roughC.getContext('2d'), eCtx = emisC.getContext('2d'), cCtx = cloudC.getContext('2d');
 
-        const aImg = aCtx.createImageData(W, H), bImg = bCtx.createImageData(W, H);
+        const aImg = aCtx.createImageData(W, H), bImg = bCtx.createImageData(W, H), dImg = dCtx.createImageData(W, H);
         const rImg = rCtx.createImageData(W, H), eImg = eCtx.createImageData(W, H), cImg = cCtx.createImageData(W, H);
 
         for (let y = 0; y < H; y++) {
@@ -1510,7 +1532,7 @@
             const idx = (y * W + x) * 4;
             const sea = isTop ? 0.46 : 0.49;
 
-            let r, g, b, rough, bump, er = 0, eg = 0, eb = 0;
+            let r, g, b, rough, bump, disp = 0, er = 0, eg = 0, eb = 0;
 
             if (elev < sea) {
               const d = elev / sea;
@@ -1518,9 +1540,11 @@
               else { r = 6 + d * 24; g = 42 + d * 94; b = 98 + d * 124; }
               rough = 48; // smooth glossy ocean for PBR specular highlights
               bump = 40;
+              disp = 0; // flat sea level baseline
             } else {
               const h = (elev - sea) / (1 - sea);
               bump = 110 + Math.round(h * 145);
+              disp = Math.min(255, Math.round(32 + Math.pow(h, 1.35) * 223));
               rough = 212; // matte continents & mountain rock
               if (Math.abs(lat) > 0.84) {
                 r = 228; g = 236; b = 248; rough = 180;
@@ -1554,6 +1578,7 @@
 
             aImg.data[idx] = r; aImg.data[idx + 1] = g; aImg.data[idx + 2] = b; aImg.data[idx + 3] = 255;
             bImg.data[idx] = bump; bImg.data[idx + 1] = bump; bImg.data[idx + 2] = bump; bImg.data[idx + 3] = 255;
+            dImg.data[idx] = disp; dImg.data[idx + 1] = disp; dImg.data[idx + 2] = disp; dImg.data[idx + 3] = 255;
             rImg.data[idx] = rough; rImg.data[idx + 1] = rough; rImg.data[idx + 2] = rough; rImg.data[idx + 3] = 255;
             eImg.data[idx] = er; eImg.data[idx + 1] = eg; eImg.data[idx + 2] = eb; eImg.data[idx + 3] = 255;
 
@@ -1565,11 +1590,11 @@
           }
         }
 
-        aCtx.putImageData(aImg, 0, 0); bCtx.putImageData(bImg, 0, 0);
+        aCtx.putImageData(aImg, 0, 0); bCtx.putImageData(bImg, 0, 0); dCtx.putImageData(dImg, 0, 0);
         rCtx.putImageData(rImg, 0, 0); eCtx.putImageData(eImg, 0, 0); cCtx.putImageData(cImg, 0, 0);
 
         const toTex = (c) => { const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t; };
-        return { map: toTex(albedoC), bumpMap: toTex(bumpC), roughnessMap: toTex(roughC), emissiveMap: toTex(emisC), cloudMap: toTex(cloudC) };
+        return { map: toTex(albedoC), bumpMap: toTex(bumpC), displacementMap: toTex(dispC), roughnessMap: toTex(roughC), emissiveMap: toTex(emisC), cloudMap: toTex(cloudC) };
       }
 
       // Fresnel Atmospheric Rim Shader
@@ -1611,22 +1636,27 @@
         const grp = new THREE.Group();
         const pbr = createPlanetPBR(isTop);
 
-        const surfaceMat = new THREE.MeshStandardMaterial({
+        const surfaceMat = new THREE.MeshPhysicalMaterial({
           map: pbr.map,
           bumpMap: pbr.bumpMap,
-          bumpScale: 0.28,
+          bumpScale: 0.45,
+          displacementMap: pbr.displacementMap,
+          displacementScale: 2.35,
+          displacementBias: -0.45,
           roughnessMap: pbr.roughnessMap,
-          roughness: 0.95,
-          metalness: 0.08,
+          roughness: 0.92,
+          metalness: 0.06,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.22,
           emissive: new THREE.Color(isTop ? 0xff7b29 : 0xffbe55),
           emissiveMap: pbr.emissiveMap,
           emissiveIntensity: 0.45
         });
-        const surface = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R, 64, 48), surfaceMat);
+        const surface = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R, 128, 96), surfaceMat);
         grp.add(surface);
 
         const clouds = new THREE.Mesh(
-          new THREE.SphereGeometry(PLANET_R * 1.022, 48, 36),
+          new THREE.SphereGeometry(PLANET_R * 1.115, 48, 36),
           new THREE.MeshStandardMaterial({
             map: pbr.cloudMap,
             transparent: true,
@@ -1637,14 +1667,14 @@
         );
         grp.add(clouds);
 
-        const atmo = createAtmosphereMesh(PLANET_R * 1.055, isTop ? 0xfb923c : 0x38bdf8);
+        const atmo = createAtmosphereMesh(PLANET_R * 1.148, isTop ? 0xfb923c : 0x38bdf8);
         grp.add(atmo);
 
         // Subtle geodesic wireframe orbital shield (Earth-616)
         let shieldMesh = null;
         if (!isTop) {
           shieldMesh = new THREE.Mesh(
-            new THREE.IcosahedronGeometry(PLANET_R * 1.06, 2),
+            new THREE.IcosahedronGeometry(PLANET_R * 1.158, 2),
             new THREE.MeshBasicMaterial({ color: 0x2dd4bf, wireframe: true, transparent: true, opacity: 0.14 })
           );
           grp.add(shieldMesh);
@@ -1659,6 +1689,7 @@
 
       // Extra explorable Multiverse Earths you can fly to in 1st/3rd Person mode!
       const extraEarths = [];
+      function idxTheme(h) { return h === 0x10b981 ? 'emerald' : (h === 0xa855f7 ? 'purple' : 'sapphire'); }
       [
         { pos: [-92, 18, -78], r: 18.0, atmo: 0x10b981, isTop: false },
         { pos: [98, -14, -84], r: 20.5, atmo: 0xa855f7, isTop: true },
@@ -1667,19 +1698,31 @@
         const g = new THREE.Group();
         const pbr = createPlanetPBR(cfg.isTop);
         const surf = new THREE.Mesh(
-          new THREE.SphereGeometry(cfg.r, 40, 28),
-          new THREE.MeshStandardMaterial({ map: pbr.map, bumpMap: pbr.bumpMap, bumpScale: 0.22, roughnessMap: pbr.roughnessMap, roughness: 0.95, metalness: 0.08 })
+          new THREE.SphereGeometry(cfg.r, 96, 64),
+          new THREE.MeshPhysicalMaterial({
+            map: pbr.map,
+            bumpMap: pbr.bumpMap,
+            bumpScale: 0.42,
+            displacementMap: pbr.displacementMap,
+            displacementScale: cfg.r * 0.135,
+            displacementBias: -cfg.r * 0.025,
+            roughnessMap: pbr.roughnessMap,
+            roughness: 0.92,
+            metalness: 0.06,
+            clearcoat: 0.62,
+            clearcoatRoughness: 0.24
+          })
         );
         g.add(surf);
         const cld = new THREE.Mesh(
-          new THREE.SphereGeometry(cfg.r * 1.022, 32, 24),
+          new THREE.SphereGeometry(cfg.r * 1.115, 36, 28),
           new THREE.MeshStandardMaterial({ map: pbr.cloudMap, transparent: true, opacity: 0.65, depthWrite: false })
         );
         g.add(cld);
-        g.add(createAtmosphereMesh(cfg.r * 1.055, cfg.atmo));
+        g.add(createAtmosphereMesh(cfg.r * 1.148, cfg.atmo));
         g.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
         scene.add(g);
-        extraEarths.push({ grp: g, surf, cld });
+        extraEarths.push({ grp: g, surf, cld, r: cfg.r, theme: idxTheme(cfg.atmo) });
       });
 
       // --- 3D High-Detail Hero Rigs (Sculpted Faces + Clear Iconic Costumes) ---
@@ -3068,7 +3111,7 @@
         fluxShaderMat.uniforms.uTime.value = state.time;
         fluxShaderMat.uniforms.uOpacity.value = 0.16 + (m.repulsion / 100) * 0.80;
         fluxShaderMat.uniforms.uColor.value.setHex(m.polarity > 60 ? 0xd946ef : 0xa855f7);
-        magFluxGroup.visible = m.repulsion > 5;
+        magFluxGroup.visible = m.repulsion > 5 && !earthWorld.active;
         magWaveRings.forEach((ring, ri) => {
           const waveP = ((state.time * 0.55 + ri / 3) % 1.0);
           const scR = 0.55 + waveP * 1.9;
@@ -3079,7 +3122,7 @@
 
         // Update Shang-Chi wide-spreading Ten Rings wave arcs & traveling rings
         const scPow = sc.rings / 100;
-        scWaveGroup.visible = scPow > 0.05 && (typeof playState === 'undefined' || playState.ringWide);
+        scWaveGroup.visible = scPow > 0.05 && !earthWorld.active && (typeof playState === 'undefined' || playState.ringWide);
         scWaveMat.uniforms.uTime.value = state.time;
         scWaveMat.uniforms.uOpacity.value = 0.18 + scPow * 0.72;
         const visRings = Math.max(1, Math.round(scPow * 10));
@@ -3354,6 +3397,7 @@
       window.__enterHeroMode = enterHeroMode;
 
       function exitHeroMode() {
+        if (earthWorld.active) exitEarthMap();
         playState.activeHero = null;
         playState.flyUp = false;
         playState.flyDown = false;
@@ -3491,7 +3535,14 @@
         const fwd = getHeroForward();
         if (playHeroBadge) {
           const moving = Math.abs(playState.joyX) > 0.08 || Math.abs(playState.joyY) > 0.08 || playState.flyUp || playState.flyDown;
-          playHeroBadge.textContent = playState.activeHero.toUpperCase() + (moving ? ' · FLYING' : '') + ' · Y:' + Math.round(rig.grp.position.y);
+          if (earthWorld.active) {
+            const distC = Math.hypot(rig.grp.position.x, rig.grp.position.z);
+            const gy = sampleTerrainHeight(rig.grp.position.x, rig.grp.position.z, getEarthSeed(earthWorld.theme));
+            const zone = distC < 105 ? 'CITY' : (gy < SEA_LEVEL + 2 ? 'OCEAN' : (gy > 35 ? 'MOUNTAINS' : 'PLAINS'));
+            playHeroBadge.textContent = earthWorld.name + ' · ' + zone + ' · ALT:' + Math.round(rig.grp.position.y);
+          } else {
+            playHeroBadge.textContent = playState.activeHero.toUpperCase() + (moving ? ' · FLYING' : '') + ' · Y:' + Math.round(rig.grp.position.y);
+          }
         }
         if (playState.firstPerson) {
           rig.grp.visible = false;
@@ -3508,14 +3559,637 @@
         }
       };
       const _origAnimate = animate;
+      // === MASSIVE ENTERABLE 3D EARTH MAP v15 (Full PBR + HDRI + AO + Clearcoat + Planar Reflections + Roads + Particles + Volumetric Fog + Color Grading + Motion Blur) ===
+      const colorGradeEl = document.getElementById('colorGradeFx');
+      const motionBlurEl = document.getElementById('motionBlurFx');
+      let _pmremGen = null;
+      try { _pmremGen = new THREE.PMREMGenerator(renderer); _pmremGen.compileEquirectangularShader(); } catch (e) {}
+
+      const earthWorld = {
+        active: false,
+        theme: 'earth616',
+        name: 'EARTH-616',
+        group: null,
+        clouds: [],
+        particles: null,
+        mistPlanes: [],
+        seaTex: null,
+        envRT: null,
+        spaceBackup: null,
+        cooldown: 0,
+        lastSpacePos: new THREE.Vector3(0, 0, 2.5),
+        prevCamPos: new THREE.Vector3(),
+        prevHeroPos: new THREE.Vector3()
+      };
+
+      const EARTH_THEMES = {
+        earth616: {
+          name: 'EARTH-616', skyTop: '#0b2f6b', skyMid: '#256ec2', skyHor: '#b8dcff', fog: 0x6eaee8, fogDensity: 0.00145,
+          sun: 0xfff6d6, sea: 0x0a569c, landLow: [38, 128, 62], landHigh: [120, 114, 98], peak: [242, 246, 252], beach: [212, 192, 138],
+          lava: false, city: true, trees: true, exposure: 1.05, particleColor: 0xfff3b0, rayColor: 0xffe9a8, lampColor: 0xffe49e,
+          gradeBg: 'radial-gradient(circle at 50% 42%, rgba(255,214,130,0.08) 0%, rgba(14,116,144,0.16) 68%, rgba(5,18,38,0.46) 100%)'
+        },
+        incursion: {
+          name: 'INCURSION EARTH', skyTop: '#1f0604', skyMid: '#6e1d0b', skyHor: '#ea580c', fog: 0x8f2e10, fogDensity: 0.0019,
+          sun: 0xffb36b, sea: 0x991b1b, landLow: [64, 42, 34], landHigh: [110, 58, 42], peak: [255, 115, 36], beach: [148, 72, 42],
+          lava: true, city: true, trees: false, exposure: 1.12, particleColor: 0xff8c2a, rayColor: 0xff7b29, lampColor: 0xffa94d,
+          gradeBg: 'radial-gradient(circle at 50% 45%, rgba(255,115,29,0.14) 0%, rgba(124,24,12,0.22) 66%, rgba(18,4,2,0.58) 100%)'
+        },
+        emerald: {
+          name: 'EMERALD EARTH', skyTop: '#032825', skyMid: '#0b6e60', skyHor: '#6ee7b7', fog: 0x109c8a, fogDensity: 0.0016,
+          sun: 0xd1fae5, sea: 0x0f766e, landLow: [20, 130, 88], landHigh: [45, 108, 92], peak: [167, 243, 208], beach: [153, 246, 228],
+          lava: false, city: true, trees: true, exposure: 1.04, particleColor: 0x6ee7b7, rayColor: 0x99f6e4, lampColor: 0x5eead4,
+          gradeBg: 'radial-gradient(circle at 50% 45%, rgba(16,185,129,0.10) 0%, rgba(6,78,68,0.20) 68%, rgba(2,22,20,0.52) 100%)'
+        },
+        purple: {
+          name: 'TWILIGHT EARTH', skyTop: '#0e0324', skyMid: '#3b0764', skyHor: '#c084fc', fog: 0x581c87, fogDensity: 0.00175,
+          sun: 0xf5d0fe, sea: 0x220c54, landLow: [76, 36, 120], landHigh: [124, 58, 178], peak: [232, 121, 249], beach: [108, 52, 152],
+          lava: false, city: true, trees: false, exposure: 1.14, particleColor: 0xe879f9, rayColor: 0xf0abfc, lampColor: 0xe879f9,
+          gradeBg: 'radial-gradient(circle at 50% 44%, rgba(192,132,252,0.12) 0%, rgba(59,7,100,0.24) 68%, rgba(14,3,30,0.58) 100%)'
+        },
+        sapphire: {
+          name: 'SAPPHIRE EARTH', skyTop: '#041c3c', skyMid: '#0b528c', skyHor: '#bae6fd', fog: 0x2fa8e8, fogDensity: 0.0015,
+          sun: 0xe0f2fe, sea: 0x0369a1, landLow: [58, 126, 148], landHigh: [148, 184, 212], peak: [248, 252, 255], beach: [186, 230, 253],
+          lava: false, city: true, trees: true, exposure: 1.08, particleColor: 0xbae6fd, rayColor: 0x7dd3fc, lampColor: 0x7dd3fc,
+          gradeBg: 'radial-gradient(circle at 50% 44%, rgba(125,211,252,0.10) 0%, rgba(12,74,110,0.20) 68%, rgba(4,16,34,0.50) 100%)'
+        }
+      };
+
+      const WORLD_SIZE = 1400;
+      const SEA_LEVEL = 0.0;
+
+      function sampleTerrainHeight(x, z, seedOff) {
+        const s = seedOff || 0;
+        const wx = x * 0.0055 + s;
+        const wz = z * 0.0055 - s * 0.7;
+        let h = Math.sin(wx) * Math.cos(wz) * 24.0;
+        h += Math.sin(wx * 2.1 + 1.3) * Math.sin(wz * 1.9 - 0.8) * 14.0;
+        h += Math.cos(wx * 4.3 - wz * 3.8) * 6.5;
+        const dist = Math.hypot(x, z);
+        const cityFlatten = Math.max(0, Math.min(1, (dist - 55) / 140));
+        const ridge = Math.max(0, (dist - 160) / 380) * 62.0;
+        return (h + ridge) * cityFlatten + 5.5 * (1 - cityFlatten);
+      }
+
+      function getEarthSeed(themeKey) {
+        return { earth616: 0.4, incursion: 2.1, emerald: 4.3, purple: 6.7, sapphire: 8.9 }[themeKey] || 0.4;
+      }
+
+      // Procedural HDRI Equirectangular Sky Texture (used for both Sky Dome & scene.environment!)
+      function createHDRISkyTex(th) {
+        const W = 512, H = 256;
+        const c = document.createElement('canvas'); c.width = W; c.height = H;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0.0, th.skyTop);
+        grad.addColorStop(0.38, th.skyMid);
+        grad.addColorStop(0.52, th.skyHor);
+        grad.addColorStop(0.62, th.skyMid);
+        grad.addColorStop(1.0, th.skyTop);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft glowing cloud / atmospheric bands
+        for (let i = 0; i < 42; i++) {
+          const cx = Math.random() * W;
+          const cy = H * (0.14 + Math.random() * 0.34);
+          const rx = 28 + Math.random() * 68;
+          const ry = 5 + Math.random() * 14;
+          const cg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+          cg.addColorStop(0, th.lava ? 'rgba(255,140,60,0.22)' : 'rgba(255,255,255,0.24)');
+          cg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(1, ry / rx);
+          ctx.fillStyle = cg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // Bright HDR Sun Corona spot
+        const sx = W * 0.32, sy = H * 0.28;
+        const sunG = ctx.createRadialGradient(sx, sy, 2, sx, sy, 76);
+        sunG.addColorStop(0.0, 'rgba(255,255,245,1.0)');
+        sunG.addColorStop(0.18, 'rgba(255,236,179,0.75)');
+        sunG.addColorStop(0.55, th.lava ? 'rgba(255,120,36,0.22)' : 'rgba(186,230,253,0.18)');
+        sunG.addColorStop(1.0, 'rgba(255,255,255,0)');
+        ctx.fillStyle = sunG;
+        ctx.beginPath(); ctx.arc(sx, sy, 76, 0, Math.PI * 2); ctx.fill();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        return tex;
+      }
+
+      // Procedural Terrain PBR Maps: displacement, AO, and roughness!
+      function createTerrainPBRMaps(seed, themeKey) {
+        const S = 256;
+        const dispC = document.createElement('canvas'); dispC.width = S; dispC.height = S;
+        const aoC = document.createElement('canvas'); aoC.width = S; aoC.height = S;
+        const roughC = document.createElement('canvas'); roughC.width = S; roughC.height = S;
+        const dCtx = dispC.getContext('2d'), aCtx = aoC.getContext('2d'), rCtx = roughC.getContext('2d');
+        const dImg = dCtx.createImageData(S, S), aImg = aCtx.createImageData(S, S), rImg = rCtx.createImageData(S, S);
+
+        for (let y = 0; y < S; y++) {
+          const wz = (y / S - 0.5) * WORLD_SIZE;
+          for (let x = 0; x < S; x++) {
+            const wx = (x / S - 0.5) * WORLD_SIZE;
+            const h = sampleTerrainHeight(wx, wz, seed);
+            const micro = fbm(x * 0.14 + seed * 3, y * 0.14 - seed * 2, seed + 19, 4);
+            // Displacement micro-relief (0..255)
+            const dispVal = Math.max(0, Math.min(255, Math.round(micro * 255)));
+            // Ambient Occlusion: darker in valleys & steep crevices, brighter on peaks
+            const hN = sampleTerrainHeight(wx, wz - 14, seed);
+            const hS = sampleTerrainHeight(wx, wz + 14, seed);
+            const hE = sampleTerrainHeight(wx + 14, wz, seed);
+            const hW = sampleTerrainHeight(wx - 14, wz, seed);
+            const lap = (hN + hS + hE + hW) * 0.25 - h;
+            const aoBase = Math.max(0.42, Math.min(1.0, 0.88 - lap * 0.045 - (h < 2 ? 0.14 : 0)));
+            const aoVal = Math.round(aoBase * 255 * (0.86 + micro * 0.14));
+            // Roughness: wet beaches/rock smooth (100), grass/soil matte (220)
+            let rVal = 210;
+            if (h < SEA_LEVEL + 3.0) rVal = 95;
+            else if (h > 42) rVal = 155;
+            else rVal = Math.round(188 + micro * 52);
+
+            const idx = (y * S + x) * 4;
+            dImg.data[idx] = dImg.data[idx+1] = dImg.data[idx+2] = dispVal; dImg.data[idx+3] = 255;
+            aImg.data[idx] = aImg.data[idx+1] = aImg.data[idx+2] = aoVal; aImg.data[idx+3] = 255;
+            rImg.data[idx] = rImg.data[idx+1] = rImg.data[idx+2] = rVal; rImg.data[idx+3] = 255;
+          }
+        }
+        dCtx.putImageData(dImg, 0, 0); aCtx.putImageData(aImg, 0, 0); rCtx.putImageData(rImg, 0, 0);
+        return {
+          dispMap: new THREE.CanvasTexture(dispC),
+          aoMap: new THREE.CanvasTexture(aoC),
+          roughMap: new THREE.CanvasTexture(roughC)
+        };
+      }
+
+      // Skyscraper Windows + Roughness + AO
+      function createSkyCityPBRTex(isLava) {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+        const rc = document.createElement('canvas'); rc.width = 128; rc.height = 256;
+        const ctx = c.getContext('2d'), rCtx = rc.getContext('2d');
+        ctx.fillStyle = isLava ? '#1c1917' : '#1e293b';
+        ctx.fillRect(0, 0, 128, 256);
+        rCtx.fillStyle = '#d8d8d8'; // matte concrete frame
+        rCtx.fillRect(0, 0, 128, 256);
+        for (let y = 10; y < 248; y += 18) {
+          for (let x = 10; x < 118; x += 18) {
+            const lit = Math.random() > 0.36;
+            ctx.fillStyle = lit
+              ? (isLava ? (Math.random() > 0.5 ? '#fb923c' : '#fde047') : (Math.random() > 0.3 ? '#bae6fd' : '#fde68a'))
+              : (isLava ? '#292524' : '#0f172a');
+            ctx.fillRect(x, y, 10, 11);
+            rCtx.fillStyle = '#242424'; // glossy reflective glass panes!
+            rCtx.fillRect(x, y, 10, 11);
+          }
+        }
+        const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        const roughMap = new THREE.CanvasTexture(rc); roughMap.wrapS = roughMap.wrapT = THREE.RepeatWrapping;
+        return { map, roughMap };
+      }
+
+      // Asphalt Road Texture with lane markings + roughness
+      function createRoadTextures(isLava) {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+        const rc = document.createElement('canvas'); rc.width = 128; rc.height = 256;
+        const ctx = c.getContext('2d'), rCtx = rc.getContext('2d');
+        ctx.fillStyle = isLava ? '#292524' : '#1f2937';
+        ctx.fillRect(0, 0, 128, 256);
+        // Subtle asphalt grain
+        for (let i = 0; i < 650; i++) {
+          const v = 28 + Math.round(Math.random() * 24);
+          ctx.fillStyle = `rgb(${v},${v},${v+4})`;
+          ctx.fillRect(Math.random() * 128, Math.random() * 256, 2, 2);
+        }
+        // Curbs
+        ctx.fillStyle = isLava ? '#57534e' : '#94a3b8';
+        ctx.fillRect(0, 0, 8, 256); ctx.fillRect(120, 0, 8, 256);
+        // Double yellow center line
+        ctx.fillStyle = isLava ? '#fb923c' : '#facc15';
+        ctx.fillRect(59, 0, 3, 256); ctx.fillRect(66, 0, 3, 256);
+        // Dashed white outer lanes
+        ctx.fillStyle = '#f1f5f9';
+        for (let y = 0; y < 256; y += 44) {
+          ctx.fillRect(32, y, 3, 22);
+          ctx.fillRect(93, y, 3, 22);
+        }
+        // Roughness: tire tracks smoother than shoulders
+        rCtx.fillStyle = '#cfcfcf'; rCtx.fillRect(0, 0, 128, 256);
+        rCtx.fillStyle = '#5a5a5a';
+        rCtx.fillRect(22, 0, 26, 256); rCtx.fillRect(80, 0, 26, 256);
+
+        const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1, 24);
+        const roughMap = new THREE.CanvasTexture(rc); roughMap.wrapS = roughMap.wrapT = THREE.RepeatWrapping; roughMap.repeat.set(1, 24);
+        return { map, roughMap };
+      }
+
+      // Soft wave shimmer texture for planar ocean surface
+      function createSeaRippleTex(isLava) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = isLava ? '#7f1d1d' : '#0b4f8c';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 110; i++) {
+          const x = Math.random() * 256, y = Math.random() * 256, w = 18 + Math.random() * 44;
+          ctx.fillStyle = isLava ? 'rgba(255,160,50,0.28)' : 'rgba(186,230,253,0.22)';
+          ctx.fillRect(x, y, w, 2 + Math.random() * 2);
+        }
+        const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(22, 22);
+        return tex;
+      }
+
+      // Build terrain-conforming ribbon road
+      function addRoadRibbon(grp, points, width, mat, seed) {
+        const verts = [], uvs = [], idx = [];
+        let distAcc = 0;
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          const prev = points[Math.max(0, i - 1)];
+          const next = points[Math.min(points.length - 1, i + 1)];
+          const tx = next[0] - prev[0], tz = next[1] - prev[1];
+          const len = Math.hypot(tx, tz) || 1;
+          const nx = -tz / len, nz = tx / len;
+          if (i > 0) distAcc += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+          const gy = Math.max(SEA_LEVEL + 0.55, sampleTerrainHeight(p[0], p[1], seed)) + 0.42;
+          verts.push(p[0] + nx * width * 0.5, gy, p[1] + nz * width * 0.5);
+          verts.push(p[0] - nx * width * 0.5, gy, p[1] - nz * width * 0.5);
+          uvs.push(0, distAcc * 0.04, 1, distAcc * 0.04);
+          if (i < points.length - 1) {
+            const b = i * 2;
+            idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        grp.add(new THREE.Mesh(geo, mat));
+      }
+
+      // Contact AO shadow disc texture
+      function createContactAOTex() {
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+        g.addColorStop(0, 'rgba(0,0,0,0.58)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function buildEarthSurfaceMap(themeKey) {
+        const th = EARTH_THEMES[themeKey] || EARTH_THEMES.earth616;
+        const seed = getEarthSeed(themeKey);
+        const grp = new THREE.Group();
+        const clouds = [];
+        const mistPlanes = [];
+
+        // 1. HDRI Sky Dome + Environment Map
+        const hdriTex = createHDRISkyTex(th);
+        const skySphere = new THREE.Mesh(
+          new THREE.SphereGeometry(1120, 48, 32),
+          new THREE.MeshBasicMaterial({ map: hdriTex, side: THREE.BackSide, fog: false })
+        );
+        grp.add(skySphere);
+
+        // 2. Huge Sculpted Terrain with Displacement Map, AO Map, Roughness Map & Clearcoat!
+        const segs = 112;
+        const tGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
+        tGeo.rotateX(-Math.PI * 0.5);
+        tGeo.setAttribute('uv2', tGeo.attributes.uv);
+        const posAttr = tGeo.attributes.position;
+        const colors = new Float32Array(posAttr.count * 3);
+
+        for (let i = 0; i < posAttr.count; i++) {
+          const x = posAttr.getX(i);
+          const z = posAttr.getZ(i);
+          const y = sampleTerrainHeight(x, z, seed);
+          posAttr.setY(i, y);
+          let rgb;
+          if (y < SEA_LEVEL + 2.2) rgb = th.beach;
+          else if (y < 22) rgb = th.landLow;
+          else if (y < 48) rgb = th.landHigh;
+          else rgb = th.peak;
+          const v = 0.90 + Math.sin(x * 0.08 + z * 0.07) * 0.1;
+          colors[i * 3] = Math.min(1, (rgb[0] / 255) * v);
+          colors[i * 3 + 1] = Math.min(1, (rgb[1] / 255) * v);
+          colors[i * 3 + 2] = Math.min(1, (rgb[2] / 255) * v);
+        }
+        tGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        tGeo.computeVertexNormals();
+
+        const tPBR = createTerrainPBRMaps(seed, themeKey);
+        const terrain = new THREE.Mesh(
+          tGeo,
+          new THREE.MeshPhysicalMaterial({
+            vertexColors: true,
+            displacementMap: tPBR.dispMap,
+            displacementScale: 8.5,
+            displacementBias: -2.0,
+            aoMap: tPBR.aoMap,
+            aoMapIntensity: 0.92,
+            roughnessMap: tPBR.roughMap,
+            roughness: 0.88,
+            metalness: 0.08,
+            clearcoat: 0.28,
+            clearcoatRoughness: 0.42
+          })
+        );
+        grp.add(terrain);
+
+        // 3. Planar Reflection Ocean / Lava Surface + Clearcoat Sheen + Mirrored Skyline & Sun Streak
+        const seaTex = createSeaRippleTex(th.lava);
+        const seaMat = new THREE.MeshPhysicalMaterial({
+          color: th.sea,
+          map: seaTex,
+          emissive: th.lava ? 0xea580c : 0x000000,
+          emissiveIntensity: th.lava ? 0.58 : 0,
+          roughness: th.lava ? 0.34 : 0.07,
+          metalness: th.lava ? 0.22 : 0.82,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          reflectivity: 1.0,
+          transparent: true,
+          opacity: th.lava ? 0.94 : 0.78
+        });
+        const sea = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE * 1.45, WORLD_SIZE * 1.45), seaMat);
+        sea.rotation.x = -Math.PI * 0.5;
+        sea.position.y = SEA_LEVEL;
+        grp.add(sea);
+
+        // Mirrored reflection sun column right under sea plane
+        const mirrorSun = new THREE.Mesh(
+          new THREE.PlaneGeometry(92, 520),
+          new THREE.MeshBasicMaterial({ color: th.sun, transparent: true, opacity: th.lava ? 0.28 : 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        mirrorSun.rotation.x = -Math.PI * 0.5;
+        mirrorSun.rotation.z = -0.58;
+        mirrorSun.position.set(-140, SEA_LEVEL + 0.12, -180);
+        grp.add(mirrorSun);
+
+        // 4. Overhead glowing Sun Disc + Volumetric God-Ray Light Shafts!
+        const sunPos = new THREE.Vector3(-280, 320, -420);
+        const sunDisc = new THREE.Mesh(
+          new THREE.SphereGeometry(32, 24, 18),
+          new THREE.MeshBasicMaterial({ color: th.sun, fog: false })
+        );
+        sunDisc.position.copy(sunPos);
+        grp.add(sunDisc);
+
+        const rayMat = new THREE.MeshBasicMaterial({
+          color: th.rayColor, transparent: true, opacity: 0.07,
+          blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false
+        });
+        for (let i = 0; i < 8; i++) {
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(16 + i * 3, 52 + i * 6, 460, 10, 1, true), rayMat);
+          shaft.position.set(-160 + i * 52, 175, -210 + (i % 3) * 85);
+          shaft.rotation.z = -0.46;
+          shaft.rotation.x = 0.22;
+          grp.add(shaft);
+        }
+
+        // 5. Full Paved Road Network + Glowing Streetlights!
+        const roadPBR = createRoadTextures(th.lava);
+        const roadMat = new THREE.MeshPhysicalMaterial({
+          map: roadPBR.map,
+          roughnessMap: roadPBR.roughMap,
+          roughness: 0.68,
+          metalness: 0.14,
+          clearcoat: 0.45,
+          clearcoatRoughness: 0.28
+        });
+        const nsRoad = [], ewRoad = [];
+        for (let d = -380; d <= 380; d += 12) { nsRoad.push([0, d]); ewRoad.push([d, 0]); }
+        addRoadRibbon(grp, nsRoad, 11.5, roadMat, seed);
+        addRoadRibbon(grp, ewRoad, 11.5, roadMat, seed);
+        // Two concentric city ring roads
+        [46, 88].forEach((rad) => {
+          const ring = [];
+          for (let s = 0; s <= 48; s++) {
+            const a = (s / 48) * Math.PI * 2;
+            ring.push([Math.cos(a) * rad, Math.sin(a) * rad]);
+          }
+          addRoadRibbon(grp, ring, 8.0, roadMat, seed);
+        });
+        // Streetlights along main avenues
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.8 });
+        const bulbMat = new THREE.MeshBasicMaterial({ color: th.lampColor });
+        const poleGeo = new THREE.CylinderGeometry(0.18, 0.24, 6.2, 6);
+        const bulbGeo = new THREE.SphereGeometry(0.45, 8, 8);
+        for (let d = -180; d <= 180; d += 26) {
+          if (Math.abs(d) < 12) continue;
+          [[7.2, d], [-7.2, d], [d, 7.2], [d, -7.2]].forEach(([lx, lz]) => {
+            const ly = sampleTerrainHeight(lx, lz, seed);
+            if (ly < SEA_LEVEL + 0.8) return;
+            const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(lx, ly + 3.1, lz); grp.add(p);
+            const b = new THREE.Mesh(bulbGeo, bulbMat); b.position.set(lx, ly + 6.4, lz); grp.add(b);
+          });
+        }
+
+        // 6. Downtown Skyscraper City (Clearcoat Glass + AO Contact Shadows + Planar Reflections!)
+        const aoDecalMat = new THREE.MeshBasicMaterial({ map: createContactAOTex(), transparent: true, depthWrite: false, opacity: 0.72 });
+        const mirrorBuildingMat = new THREE.MeshBasicMaterial({ color: th.lava ? 0xfb923c : 0x7dd3fc, transparent: true, opacity: 0.20, depthWrite: false });
+        if (th.city) {
+          const bPBR = createSkyCityPBRTex(th.lava);
+          const bMat = new THREE.MeshPhysicalMaterial({
+            map: bPBR.map,
+            roughnessMap: bPBR.roughMap,
+            roughness: 0.32,
+            metalness: 0.62,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.08,
+            aoMapIntensity: 0.8
+          });
+          for (let i = 0; i < 82; i++) {
+            const ang = (i / 82) * Math.PI * 2 + Math.random() * 0.4;
+            const dist = 16 + Math.random() * 88;
+            const bx = Math.cos(ang) * dist;
+            const bz = Math.sin(ang) * dist;
+            // Keep main highways clear!
+            if (Math.abs(bx) < 9.5 || Math.abs(bz) < 9.5) continue;
+            const gy = sampleTerrainHeight(bx, bz, seed);
+            if (gy < SEA_LEVEL + 1.5) continue;
+            const bw = 4.5 + Math.random() * 8.5;
+            const bd = 4.5 + Math.random() * 8.5;
+            const bh = 12 + Math.random() * 46;
+            const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bMat);
+            bMesh.position.set(bx, gy + bh * 0.5 - 0.5, bz);
+            grp.add(bMesh);
+            // Contact AO shadow under building
+            const sh = new THREE.Mesh(new THREE.PlaneGeometry(bw * 1.9, bd * 1.9), aoDecalMat);
+            sh.rotation.x = -Math.PI * 0.5; sh.position.set(bx, gy + 0.16, bz); grp.add(sh);
+            // Planar reflection silhouette beneath water if near shore
+            if (gy < 12) {
+              const refM = new THREE.Mesh(new THREE.BoxGeometry(bw, bh * 0.72, bd), mirrorBuildingMat);
+              refM.position.set(bx, SEA_LEVEL - bh * 0.36, bz);
+              grp.add(refM);
+            }
+          }
+        }
+
+        // 7. Lush Forests with Contact AO
+        if (th.trees) {
+          const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 });
+          const leafMat = new THREE.MeshStandardMaterial({ color: themeKey === 'emerald' ? 0x059669 : (themeKey === 'sapphire' ? 0x0e7490 : 0x166534), roughness: 0.85 });
+          const trunkGeo = new THREE.CylinderGeometry(0.45, 0.6, 3.2, 6);
+          const coneGeo = new THREE.ConeGeometry(2.6, 7.5, 6);
+          for (let i = 0; i < 140; i++) {
+            const tx = (Math.random() - 0.5) * 680;
+            const tz = (Math.random() - 0.5) * 680;
+            if (Math.hypot(tx, tz) < 105 || Math.abs(tx) < 10 || Math.abs(tz) < 10) continue;
+            const gy = sampleTerrainHeight(tx, tz, seed);
+            if (gy < SEA_LEVEL + 2.5 || gy > 40) continue;
+            const tg = new THREE.Group();
+            const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 1.6; tg.add(tr);
+            const lf = new THREE.Mesh(coneGeo, leafMat); lf.position.y = 6.2; tg.add(lf);
+            const sc = 0.8 + Math.random() * 1.1;
+            tg.scale.set(sc, sc, sc);
+            tg.position.set(tx, gy - 0.4, tz);
+            grp.add(tg);
+          }
+        }
+
+        // 8. High Drifting Clouds + Volumetric Low Ground Mist Planes
+        const cloudMat = new THREE.MeshBasicMaterial({ color: th.lava ? 0x7c2d12 : 0xf8fafc, transparent: true, opacity: th.lava ? 0.35 : 0.62 });
+        for (let i = 0; i < 32; i++) {
+          const cg = new THREE.Mesh(new THREE.BoxGeometry(28 + Math.random() * 42, 4.5, 18 + Math.random() * 28), cloudMat);
+          cg.position.set((Math.random() - 0.5) * 900, 128 + Math.random() * 48, (Math.random() - 0.5) * 900);
+          grp.add(cg); clouds.push(cg);
+        }
+        const mistMat = new THREE.MeshBasicMaterial({ color: th.fog, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+        for (let i = 0; i < 10; i++) {
+          const mp = new THREE.Mesh(new THREE.PlaneGeometry(180 + Math.random() * 140, 180 + Math.random() * 140), mistMat);
+          mp.rotation.x = -Math.PI * 0.5;
+          mp.position.set((Math.random() - 0.5) * 620, 12 + Math.random() * 24, (Math.random() - 0.5) * 620);
+          grp.add(mp); mistPlanes.push(mp);
+        }
+
+        // 9. Atmospheric Particle System (Dust Motes / Embers / Glowing Spores)
+        const pCount = 320;
+        const pPos = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+          pPos[i * 3] = (Math.random() - 0.5) * 460;
+          pPos[i * 3 + 1] = 4 + Math.random() * 110;
+          pPos[i * 3 + 2] = (Math.random() - 0.5) * 460;
+        }
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        const pMat = new THREE.PointsMaterial({
+          color: th.particleColor, size: 2.4, transparent: true, opacity: 0.85,
+          map: starDotTex, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const particles = new THREE.Points(pGeo, pMat);
+        grp.add(particles);
+
+        return { grp, clouds, mistPlanes, particles, seaTex, hdriTex, th };
+      }
+
+      const exitEarthBtn = document.getElementById('exitEarthBtn');
+
+      function enterEarthMap(themeKey) {
+        if (earthWorld.active || !playState.activeHero) return;
+        const rig = heroRigs[playState.activeHero];
+        earthWorld.lastSpacePos.copy(rig.grp.position);
+        earthWorld.active = true;
+        earthWorld.theme = themeKey;
+
+        earthTop.grp.visible = false;
+        earthBot.grp.visible = false;
+        extraEarths.forEach((ee) => { ee.grp.visible = false; });
+        magFluxGroup.visible = false;
+        scWaveGroup.visible = false;
+        debrisGroup.visible = false;
+        skyDome.visible = false;
+        starField.visible = false;
+        Object.keys(heroRigs).forEach((hid) => {
+          if (hid !== playState.activeHero) heroRigs[hid].grp.visible = false;
+        });
+        if (rig.extras.tornadoGroup) rig.extras.tornadoGroup.visible = false;
+        if (rig.beam) rig.beam.visible = false;
+        if (rig.extras.downBeam) rig.extras.downBeam.visible = false;
+        if (rig.extras.coreBeam) rig.extras.coreBeam.visible = false;
+
+        if (earthWorld.group) { scene.remove(earthWorld.group); earthWorld.group = null; }
+        const built = buildEarthSurfaceMap(themeKey);
+        earthWorld.group = built.grp;
+        earthWorld.clouds = built.clouds;
+        earthWorld.mistPlanes = built.mistPlanes;
+        earthWorld.particles = built.particles;
+        earthWorld.seaTex = built.seaTex;
+        earthWorld.name = built.th.name;
+        scene.add(earthWorld.group);
+
+        // Apply HDRI Environment Map for real clearcoat & ocean reflections!
+        if (_pmremGen && built.hdriTex) {
+          if (earthWorld.envRT) { earthWorld.envRT.dispose(); earthWorld.envRT = null; }
+          earthWorld.envRT = _pmremGen.fromEquirectangular(built.hdriTex);
+          scene.environment = earthWorld.envRT.texture;
+        }
+        scene.background = built.hdriTex;
+        // Volumetric Exponential Fog
+        scene.fog = new THREE.FogExp2(built.th.fog, built.th.fogDensity);
+        // Color Grading LUT & Exposure
+        renderer.toneMappingExposure = built.th.exposure;
+        if (colorGradeEl) { colorGradeEl.style.background = built.th.gradeBg; colorGradeEl.style.opacity = '1'; }
+
+        rig.grp.position.set(0, 32, 34);
+        earthWorld.prevHeroPos.copy(rig.grp.position);
+        playState.yaw = 0;
+        playState.pitch = -0.18;
+        if (exitEarthBtn) exitEarthBtn.style.display = 'inline-flex';
+        pushCallout('ENTERED ' + built.th.name + ' — HDRI, Roads, Reflections & Particles Active!', 'flash');
+      }
+
+      function exitEarthMap() {
+        if (!earthWorld.active) return;
+        earthWorld.active = false;
+        earthWorld.cooldown = 2.8;
+        if (earthWorld.group) { scene.remove(earthWorld.group); earthWorld.group = null; }
+        if (earthWorld.envRT) { earthWorld.envRT.dispose(); earthWorld.envRT = null; }
+        earthWorld.clouds = []; earthWorld.mistPlanes = []; earthWorld.particles = null; earthWorld.seaTex = null;
+
+        scene.environment = null;
+        scene.background = new THREE.Color(0x000105);
+        scene.fog = null;
+        renderer.toneMappingExposure = 0.96;
+        if (colorGradeEl) colorGradeEl.style.opacity = '0';
+        if (motionBlurEl) motionBlurEl.style.opacity = '0';
+
+        skyDome.visible = true;
+        starField.visible = true;
+        earthTop.grp.visible = !planetsShattered;
+        earthBot.grp.visible = !planetsShattered;
+        extraEarths.forEach((ee) => { ee.grp.visible = true; });
+        debrisGroup.visible = true;
+        Object.keys(heroRigs).forEach((hid) => {
+          heroRigs[hid].grp.visible = true;
+          const rr = heroRigs[hid];
+          if (rr.extras.tornadoGroup) rr.extras.tornadoGroup.visible = true;
+          if (rr.beam) rr.beam.visible = true;
+          if (rr.extras.downBeam) rr.extras.downBeam.visible = true;
+          if (rr.extras.coreBeam) rr.extras.coreBeam.visible = true;
+        });
+
+        if (playState.activeHero) {
+          heroRigs[playState.activeHero].grp.position.copy(earthWorld.lastSpacePos).multiplyScalar(0.55);
+          heroRigs[playState.activeHero].grp.position.z = Math.max(8, heroRigs[playState.activeHero].grp.position.z);
+        }
+        if (exitEarthBtn) exitEarthBtn.style.display = 'none';
+        pushCallout('RETURNED TO MULTIVERSE SPACE', '');
+      }
+
+      if (exitEarthBtn) exitEarthBtn.addEventListener('click', (e) => { e.stopPropagation(); exitEarthMap(); });
+
       function playTick(dt) {
-        // Rotate extra multiverse Earths gently
         extraEarths.forEach((ee, idx) => {
           ee.surf.rotation.y += dt * (0.03 + idx * 0.01);
           ee.cld.rotation.y += dt * (0.045 + idx * 0.01);
         });
 
-        // Update projectiles
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const pr = projectiles[i];
           pr.mesh.position.addScaledVector(pr.vel, dt);
@@ -3524,7 +4198,6 @@
           pr.life -= dt;
           if (pr.life <= 0) { scene.remove(pr.mesh); projectiles.splice(i, 1); }
         }
-        // Update shock pulses
         for (let i = pulses.length - 1; i >= 0; i--) {
           const pu = pulses[i];
           pu.life -= dt * 1.4;
@@ -3538,10 +4211,11 @@
 
         if (!playState.activeHero) {
           heroShieldMesh.visible = false;
+          if (motionBlurEl) motionBlurEl.style.opacity = '0';
           return;
         }
         const rig = heroRigs[playState.activeHero];
-        const moveSpd = 26.0 * dt;
+        const moveSpd = (earthWorld.active ? 54.0 : 26.0) * dt;
         const fwd = getHeroForward();
         const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
         rig.grp.position.addScaledVector(fwd, -playState.joyY * moveSpd);
@@ -3551,6 +4225,59 @@
         rig.grp.rotation.y = playState.yaw + Math.PI;
         rig.grp.rotation.x = playState.joyY * 0.28;
         rig.grp.rotation.z = -playState.joyX * 0.16;
+
+        // Speed-reactive Motion Blur streaks!
+        const speedVal = Math.hypot(playState.joyX, playState.joyY, playState.flyUp || playState.flyDown ? 0.7 : 0);
+        if (motionBlurEl) {
+          const blurOpacity = speedVal > 0.25 ? Math.min(0.68, (speedVal - 0.25) * 0.85) : 0;
+          motionBlurEl.style.opacity = blurOpacity.toFixed(2);
+        }
+
+        if (earthWorld.cooldown > 0) earthWorld.cooldown -= dt;
+
+        if (earthWorld.active) {
+          const gy = sampleTerrainHeight(rig.grp.position.x, rig.grp.position.z, getEarthSeed(earthWorld.theme));
+          const minFloor = Math.max(SEA_LEVEL + 1.8, gy + 1.8);
+          if (rig.grp.position.y < minFloor) rig.grp.position.y = minFloor;
+          rig.grp.position.x = Math.max(-620, Math.min(620, rig.grp.position.x));
+          rig.grp.position.z = Math.max(-620, Math.min(620, rig.grp.position.z));
+          earthWorld.clouds.forEach((cl) => {
+            cl.position.x += dt * 4.5;
+            if (cl.position.x > 460) cl.position.x = -460;
+          });
+          earthWorld.mistPlanes.forEach((mp, idx) => {
+            mp.position.x += dt * (2.2 + (idx % 3) * 0.8);
+            if (mp.position.x > 380) mp.position.x = -380;
+          });
+          if (earthWorld.seaTex) {
+            earthWorld.seaTex.offset.x += dt * 0.035;
+            earthWorld.seaTex.offset.y += dt * 0.02;
+          }
+          if (earthWorld.particles) {
+            const pArr = earthWorld.particles.geometry.attributes.position.array;
+            const rising = earthWorld.theme === 'incursion' || earthWorld.theme === 'purple';
+            for (let i = 0; i < pArr.length; i += 3) {
+              pArr[i + 1] += (rising ? 6.5 : -2.2) * dt;
+              if (pArr[i + 1] > 115) pArr[i + 1] = 4;
+              if (pArr[i + 1] < 4) pArr[i + 1] = 110;
+            }
+            earthWorld.particles.geometry.attributes.position.needsUpdate = true;
+          }
+        } else if (earthWorld.cooldown <= 0) {
+          const hp = rig.grp.position;
+          if (!planetsShattered && hp.distanceTo(earthTop.grp.position) <= PLANET_R + 3.2) {
+            enterEarthMap('incursion');
+          } else if (!planetsShattered && hp.distanceTo(earthBot.grp.position) <= PLANET_R + 3.2) {
+            enterEarthMap('earth616');
+          } else {
+            for (const ee of extraEarths) {
+              if (hp.distanceTo(ee.grp.position) <= ee.r + 3.5) {
+                enterEarthMap(ee.theme);
+                break;
+              }
+            }
+          }
+        }
 
         heroShieldMesh.visible = playState.shieldOn;
         if (playState.shieldOn) {
